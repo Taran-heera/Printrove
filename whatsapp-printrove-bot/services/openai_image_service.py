@@ -50,6 +50,9 @@ def generate_tshirt_design_png(prompt: str, size: str = "1024x1024") -> bytes:
     
     try:
         # Use DALL-E 3 for best quality
+        print(f"[OPENAI] Calling DALL-E 3 API with model: dall-e-3")
+        print(f"[OPENAI] API Key: {OPENAI_API_KEY[:20]}...{OPENAI_API_KEY[-5:]}")
+        
         response = client.images.generate(
             model="dall-e-3",
             prompt=enhanced_prompt.strip(),
@@ -58,18 +61,26 @@ def generate_tshirt_design_png(prompt: str, size: str = "1024x1024") -> bytes:
             n=1,
         )
         
+        print(f"[OPENAI] OK Response received from DALL-E 3")
+        
         # Get the image URL from response
         image_url = response.data[0].url
+        print(f"[OPENAI] OK Image URL: {image_url[:80]}...")
         
         # Download the image as bytes
+        print(f"[OPENAI] Downloading image...")
         img_response = requests.get(image_url)
         img_response.raise_for_status()
         
+        print(f"[OPENAI] OK Image downloaded ({len(img_response.content)} bytes)")
         return img_response.content
         
     except Exception as e:
-        print(f"DALL-E generation error: {e}")
+        print(f"[OPENAI] Error DALL-E generation: {type(e).__name__}: {str(e)}")
+        import traceback
+        traceback.print_exc()
         # Fallback to advanced PIL design if API fails
+        print(f"[FALLBACK] Using advanced PIL fallback design")
         return generate_advanced_fallback_design(prompt)
 
 

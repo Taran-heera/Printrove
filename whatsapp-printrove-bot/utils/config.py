@@ -12,10 +12,14 @@ def must_get(name: str) -> str:
 PORT = int(os.getenv("PORT", "9000"))
 PUBLIC_BASE_URL = must_get("PUBLIC_BASE_URL").rstrip("/")
 
-# Twilio WhatsApp
-TWILIO_ACCOUNT_SID = must_get("TWILIO_ACCOUNT_SID")
-TWILIO_AUTH_TOKEN = must_get("TWILIO_AUTH_TOKEN")
-TWILIO_WHATSAPP_NUMBER = must_get("TWILIO_WHATSAPP_NUMBER")
+# UltraMsg WhatsApp
+ULTRAMSG_TOKEN = must_get("ULTRAMSG_TOKEN")
+ULTRAMSG_INSTANCE_ID = must_get("ULTRAMSG_INSTANCE_ID")
+
+# Twilio WhatsApp (DISABLED - Replaced with UltraMsg)
+# TWILIO_ACCOUNT_SID = must_get("TWILIO_ACCOUNT_SID")
+# TWILIO_AUTH_TOKEN = must_get("TWILIO_AUTH_TOKEN")
+# TWILIO_WHATSAPP_NUMBER = must_get("TWILIO_WHATSAPP_NUMBER")
 
 # OpenAI API for DALL-E image generation
 OPENAI_API_KEY = must_get("OPENAI_API_KEY")

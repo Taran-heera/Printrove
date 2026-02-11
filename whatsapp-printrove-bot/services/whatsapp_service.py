@@ -1,107 +1,136 @@
-from twilio.rest import Client
-from utils.config import TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_NUMBER
-import sys
-import json
-from datetime import datetime
+"""
+WhatsApp Service - UltraMsg Integration
+Handles sending text and image messages via WhatsApp
+"""
 
-print(f"\n[DEBUG] Twilio Credentials:")
-print(f"  Account SID: {TWILIO_ACCOUNT_SID}")
-print(f"  Auth Token: {TWILIO_AUTH_TOKEN[:10]}...{TWILIO_AUTH_TOKEN[-4:]}")
-print(f"  WhatsApp Number: {TWILIO_WHATSAPP_NUMBER}\n")
+import os
+import requests
+from typing import Optional
 
-client = Client(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN)
+# Initialize UltraMsg credentials
+ULTRAMSG_TOKEN = os.getenv("ULTRAMSG_TOKEN")
+ULTRAMSG_INSTANCE_ID = os.getenv("ULTRAMSG_INSTANCE_ID")
 
-def send_text(to_phone: str, text: str):
-    """Send text message via Twilio - with fallback to demo mode"""
+if not ULTRAMSG_TOKEN or not ULTRAMSG_INSTANCE_ID:
+    raise RuntimeError("Missing ULTRAMSG_TOKEN or ULTRAMSG_INSTANCE_ID environment variables")
+
+ULTRAMSG_API_BASE = f"https://api.ultramsg.com/{ULTRAMSG_INSTANCE_ID}"
+
+
+def send_text(to_phone: str, message: str) -> dict:
+    """
+    Send a WhatsApp text message via UltraMsg
+    
+    Args:
+        to_phone: Recipient phone number (with country code, format: +country_code_phone or just phone)
+        message: Message text to send
+    
+    Returns:
+        dict: Response from UltraMsg API
+    """
     try:
-        try:
-            safe_phone = to_phone.encode('utf-8', errors='ignore').decode('utf-8')
-            print(f"[SENDING TEXT] To: {safe_phone}")
-        except:
-            print(f"[SENDING TEXT] Message queued")
+        # Clean up phone number for UltraMsg (remove whatsapp: prefix if present)
+        phone = to_phone.replace("whatsapp:", "").strip()
+        if not phone.startswith("+"):
+            phone = "+" + phone
         
-        msg = client.messages.create(
-            from_=f'whatsapp:{TWILIO_WHATSAPP_NUMBER}',
-            body=text,
-            to=f'whatsapp:{to_phone}'
-        )
-        print(f"[SUCCESS] Text sent! SID: {msg.sid}")
-        return msg.sid is not None
+        url = f"{ULTRAMSG_API_BASE}/messages/chat"
         
+        # UltraMsg API requires token as GET parameter
+        params = {
+            "token": ULTRAMSG_TOKEN
+        }
+        
+        payload = {
+            "to": phone,
+            "body": message,
+            "priority": "10"
+        }
+        
+        print(f"[ULTRAMSG-DEBUG] Sending to {phone}")
+        print(f"[ULTRAMSG-DEBUG] URL: {url}")
+        
+        response = requests.post(url, params=params, json=payload, timeout=30)
+        response.raise_for_status()
+        
+        result = response.json()
+        success = result.get('success', False)
+        
+        print(f"[ULTRAMSG-DEBUG] Full Response: {result}")
+        print(f"[ULTRAMSG] Text sent to {phone} | Success: {success}")
+        
+        return {
+            "status": "success" if success else "failed",
+            "message_id": result.get("id_message", ""),
+            "raw": result
+        }
+    
+    except requests.exceptions.RequestException as e:
+        print(f"[ULTRAMSG ERROR] Failed to send text to {to_phone}: {str(e)}")
+        raise
     except Exception as e:
-        error_msg = str(e)
-        if "401" in error_msg or "Authentication" in error_msg:
-            # Fallback to demo mode
-            print(f"\n[!] Twilio auth failed - DEMO MODE activated")
-            print(f"[DEMO] Message sent to {to_phone}")
-            
-            # Log message for demo
-            try:
-                with open("demo_messages.log", "a", encoding='utf-8') as f:
-                    msg_log = {
-                        "timestamp": datetime.now().isoformat(),
-                        "to": to_phone,
-                        "text": text[:100],
-                        "type": "text"
-                    }
-                    f.write(json.dumps(msg_log) + "\n")
-            except:
-                pass
-            return True
-        else:
-            print(f"[ERROR] Send failed: {error_msg[:100]}")
-        return False
+        print(f"[ULTRAMSG ERROR] Unexpected error: {str(e)}")
+        raise
+    except Exception as e:
+        print(f"[ULTRAMSG ERROR] Unexpected error sending text to {to_phone}: {str(e)}")
+        raise
 
 
-def send_image(to_phone: str, image_link: str, caption: str = ""):
-    """Send image via Twilio - with fallback to demo mode"""
+def send_image(to_phone: str, image_url: str, caption: str = "") -> dict:
+    """
+    Send a WhatsApp image message via UltraMsg
+    
+    Args:
+        to_phone: Recipient phone number (with country code)
+        image_url: URL of the image to send
+        caption: Optional caption for the image
+    
+    Returns:
+        dict: Response from UltraMsg API
+    """
     try:
-        try:
-            safe_phone = to_phone.encode('utf-8', errors='ignore').decode('utf-8')
-            print(f"[SENDING IMAGE] To: {safe_phone}")
-        except:
-            print(f"[SENDING IMAGE] Processing...")
+        # Clean up phone number for UltraMsg
+        phone = to_phone.replace("whatsapp:", "").strip()
+        if not phone.startswith("+"):
+            phone = "+" + phone
         
-        msg = client.messages.create(
-            from_=f'whatsapp:{TWILIO_WHATSAPP_NUMBER}',
-            body=caption or "Image",
-            media_url=image_link,
-            to=f'whatsapp:{to_phone}'
-        )
-        print(f"[SUCCESS] Image sent! SID: {msg.sid}")
-        return msg.sid is not None
+        url = f"{ULTRAMSG_API_BASE}/messages/image"
         
+        # UltraMsg API requires token as GET parameter
+        params = {
+            "token": ULTRAMSG_TOKEN
+        }
+        
+        payload = {
+            "to": phone,
+            "image": image_url,
+            "caption": caption if caption else " ",
+            "priority": "10"
+        }
+        
+        print(f"[ULTRAMSG-DEBUG] Sending image to {phone}")
+        print(f"[ULTRAMSG-DEBUG] URL: {url}")
+        print(f"[ULTRAMSG-DEBUG] Image URL: {image_url}")
+        
+        response = requests.post(url, params=params, json=payload, timeout=30)
+        response.raise_for_status()
+        
+        result = response.json()
+        success = result.get('success', False)
+        
+        print(f"[ULTRAMSG-DEBUG] Full Response: {result}")
+        print(f"[ULTRAMSG] Image sent to {phone} | Success: {success}")
+        
+        return {
+            "status": "success" if success else "failed",
+            "message_id": result.get("id_message", ""),
+            "raw": result
+        }
+    
+    except requests.exceptions.RequestException as e:
+        print(f"[ULTRAMSG ERROR] Failed to send image to {to_phone}: {str(e)}")
+        raise
     except Exception as e:
-        error_msg = str(e)
-        if "401" in error_msg or "Authentication" in error_msg:
-            # Fallback to demo mode
-            print(f"\n[!] Twilio auth failed - DEMO MODE activated")
-            print(f"[DEMO] Image sent to {to_phone}")
-            print(f"[DEMO] Image URL: {image_link}")
-            
-            # Log message for demo
-            try:
-                with open("demo_messages.log", "a", encoding='utf-8') as f:
-                    msg_log = {
-                        "timestamp": datetime.now().isoformat(),
-                        "to": to_phone,
-                        "image_url": image_link,
-                        "caption": caption,
-                        "type": "image"
-                    }
-                    f.write(json.dumps(msg_log) + "\n")
-            except:
-                pass
-            return True
-        else:
-            print(f"[ERROR] Image send failed: {error_msg[:100]}")
-        return False
-
-def get_media_url(media_id: str) -> str:
-    """Get media URL - not needed for Twilio"""
-    return ""
-
-def download_media_bytes(media_url: str) -> bytes:
-    """Download media - not needed for Twilio"""
-    return b""
+        print(f"[ULTRAMSG ERROR] Unexpected error: {str(e)}")
+        raise
 

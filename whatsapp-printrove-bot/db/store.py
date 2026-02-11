@@ -45,3 +45,10 @@ def clear_session(user_id: str):
     with _conn() as c:
         c.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))
         c.commit()
+
+def reset_all_sessions():
+    """Clear all sessions from database"""
+    with _conn() as c:
+        c.execute("DELETE FROM sessions")
+        c.commit()
+    print("[DB] All sessions cleared")
